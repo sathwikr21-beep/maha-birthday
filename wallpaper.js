@@ -53,23 +53,42 @@
     : [[235, 238, 242]];
   const NUM_COLORS = SRC_PALETTE.length;
   const BRIGHT_LEVELS = 6;
-  const BRIGHT_MULTS = [0.50, 0.72, 0.92, 1.12, 1.30, 1.48];
   const TOTAL_BUCKETS = NUM_COLORS * BRIGHT_LEVELS;
   const PALETTE = new Array(TOTAL_BUCKETS);
   const GLOW_PALETTE = new Array(NUM_COLORS);
+  let compactMode = false;
 
-  for (let c = 0; c < NUM_COLORS; c++) {
-    const rgb = SRC_PALETTE[c];
-    const r0 = rgb[0], g0 = rgb[1], b0 = rgb[2];
-    GLOW_PALETTE[c] = `rgba(${r0},${g0},${b0},0.85)`;
-    for (let l = 0; l < BRIGHT_LEVELS; l++) {
-      const m = BRIGHT_MULTS[l];
-      const r = Math.min(255, Math.max(0, Math.round(r0 * m)));
-      const g = Math.min(255, Math.max(0, Math.round(g0 * m)));
-      const b = Math.min(255, Math.max(0, Math.round(b0 * m)));
-      PALETTE[c * BRIGHT_LEVELS + l] = `rgb(${r},${g},${b})`;
+  function rebuildPalettes(isCompact) {
+    compactMode = Boolean(isCompact);
+    const mults = compactMode
+      ? [0.64, 0.88, 1.10, 1.32, 1.52, 1.72]
+      : [0.54, 0.76, 0.96, 1.16, 1.34, 1.52];
+    const gamma = compactMode ? 0.78 : 0.94;
+    const satBoost = compactMode ? 1.26 : 1.10;
+
+    for (let c = 0; c < NUM_COLORS; c++) {
+      const rgb = SRC_PALETTE[c];
+      let r0 = Math.pow(rgb[0] / 255, gamma) * 255;
+      let g0 = Math.pow(rgb[1] / 255, gamma) * 255;
+      let b0 = Math.pow(rgb[2] / 255, gamma) * 255;
+
+      const mean = (r0 + g0 + b0) / 3;
+      r0 = clamp(mean + (r0 - mean) * satBoost, 0, 255);
+      g0 = clamp(mean + (g0 - mean) * satBoost, 0, 255);
+      b0 = clamp(mean + (b0 - mean) * satBoost, 0, 255);
+
+      GLOW_PALETTE[c] = `rgba(${Math.round(r0)},${Math.round(g0)},${Math.round(b0)},0.90)`;
+      for (let l = 0; l < BRIGHT_LEVELS; l++) {
+        const m = mults[l];
+        const r = Math.min(255, Math.max(0, Math.round(r0 * m)));
+        const g = Math.min(255, Math.max(0, Math.round(g0 * m)));
+        const b = Math.min(255, Math.max(0, Math.round(b0 * m)));
+        PALETTE[c * BRIGHT_LEVELS + l] = `rgb(${r},${g},${b})`;
+      }
     }
   }
+
+  rebuildPalettes(window.innerWidth <= 640);
 
   const EYE_PAL = Array.isArray(DATA.eyePalette) && DATA.eyePalette.length >= 5
     ? DATA.eyePalette
@@ -254,6 +273,7 @@
         this.baseOffsetX = (vw - SRC_W * this.baseScale) * 0.5;
         this.baseOffsetY = vh - SRC_H * this.baseScale;
       }
+      rebuildPalettes(vw <= 640 || (CELL_H * this.baseScale) < 4.4);
     },
 
     update(elapsed) {
@@ -686,7 +706,7 @@
       [204, 96, 124],  // 6: rich burgundy-rose
       [184, 74, 106],  // 7: deep maroon-rose
     ];
-    const BDAY_BRIGHT = [0.50, 0.72, 0.92, 1.12, 1.30, 1.48];
+    const BDAY_BRIGHT = [0.62, 0.84, 1.04, 1.24, 1.42, 1.60];
     const BDAY_BUCKETS = BDAY_COLORS.length * BDAY_BRIGHT.length;
     const BDAY_PALETTE = new Array(BDAY_BUCKETS);
     for (let c = 0; c < BDAY_COLORS.length; c++) {
@@ -1023,8 +1043,9 @@
           }
         }
 
-        const tFontSize = Math.max(2.0, STEP * boxScale * 1.06);
-        mainCtx.font = `500 ${tFontSize.toFixed(2)}px "SF Mono", "Menlo", "Consolas", "Liberation Mono", "Courier New", monospace`;
+        const tFontSize = Math.max(2.1, STEP * boxScale * (width <= 640 ? 1.14 : 1.06));
+        const tWeight = width <= 640 ? '600' : '500';
+        mainCtx.font = `${tWeight} ${tFontSize.toFixed(2)}px "SF Mono", "Menlo", "Consolas", "Liberation Mono", "Courier New", monospace`;
         mainCtx.textAlign = 'center';
         mainCtx.textBaseline = 'middle';
 
@@ -1480,10 +1501,11 @@
       const ratio = lum / Math.max(1, bLum);
       pushDraw(colorIdx, ratio, charIdx, sx, sy);
 
-      // Subtle color-matched glow contribution for brightest highlights & shimmering eyes
-      if (lum > 194 || extraGlow > 0.16) {
-        const gStrength = clamp(((lum - 186) / 69) * 0.55 + extraGlow, 0.1, 1.0);
-        if (gStrength > 0.22 && glowCnt < N) {
+      // Subtle color-matched glow contribution (broader threshold on compact mobile screens for richer color)
+      const glowLumThresh = compactMode ? 142 : 186;
+      if (lum > glowLumThresh || extraGlow > 0.16) {
+        const gStrength = clamp(((lum - (glowLumThresh - 10)) / 75) * 0.55 + extraGlow, 0.12, 1.0);
+        if (gStrength > 0.20 && glowCnt < N) {
           const gNode = glowCnt++;
           glowChar[gNode] = charIdx;
           glowX[gNode] = sx;
@@ -1560,9 +1582,11 @@
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, vw, vh);
 
-    // Font size scales dynamically with camera zoom so characters stay razor-sharp during zoom
-    const fontSize = Math.max(2.3, CELL_H * scale * 1.18);
-    ctx.font = `600 ${fontSize.toFixed(2)}px "SF Mono", "Menlo", "Consolas", "Liberation Mono", "Courier New", monospace`;
+    // Font size scales dynamically with camera zoom; boost weight & size slightly on compact mobile screens
+    const fontScaleMult = compactMode ? 1.28 : 1.18;
+    const fontWeight = compactMode ? '700' : '600';
+    const fontSize = Math.max(2.4, CELL_H * scale * fontScaleMult);
+    ctx.font = `${fontWeight} ${fontSize.toFixed(2)}px "SF Mono", "Menlo", "Consolas", "Liberation Mono", "Courier New", monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
@@ -1616,8 +1640,10 @@
 
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      // Dial back bloom slightly during close-up zoom so zoomed ASCII stays razor-sharp
-      ctx.globalAlpha = 0.24 - 0.14 * camera.zoomProgress;
+      // Richer warm color bloom on compact mobile screens; crisp dial-back during desktop zoom
+      ctx.globalAlpha = compactMode
+        ? (0.34 - 0.10 * camera.zoomProgress)
+        : (0.24 - 0.14 * camera.zoomProgress);
       if ('filter' in ctx) {
         ctx.filter = 'blur(3.0px)';
       }
