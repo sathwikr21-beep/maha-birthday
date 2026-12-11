@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Happy Birthday Chikkiii</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,400;1,500&family=Great+Vibes&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="wallpaper" aria-label="Living ASCII Portrait Wallpaper"></canvas>
+
+  <div id="audio-hud" class="hud-bar" aria-label="Audio and playback controls">
+    <button id="btn-sound" type="button" class="hud-btn" title="Mute / Unmute" aria-label="Toggle music">
+      <span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span id="sound-label">Sound On</span>
+    </button>
+    <button id="btn-bgm" type="button" class="hud-btn" title="Load a different audio file" aria-label="Change music file">
+      <span aria-hidden="true">&#9835;</span>
+    </button>
+    <input id="bgm-file" type="file" accept="audio/*" hidden />
+    <button id="btn-replay" type="button" class="hud-btn" title="Replay animation & music from start" aria-label="Replay animation and music">
+      <span aria-hidden="true">&#8635;</span>
+      <span>Replay</span>
+    </button>
+  </div>
+
+  <script src="portrait-data.js"></script>
+  <script src="audio.js"></script>
+  <script src="wallpaper.js"></script>
+</body>
+</html>
